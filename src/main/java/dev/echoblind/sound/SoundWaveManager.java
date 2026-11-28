@@ -4,74 +4,56 @@ import dev.echoblind.config.EchoConfig;
 import net.minecraft.client.sound.SoundInstance;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.Identifier;
-
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 
 public final class SoundWaveManager {
     private static final ArrayDeque<SoundWave> Q = new ArrayDeque<>();
+    private static final Map<String, Long> LAST_SOURCE_SOUND = new HashMap<>();
 
     private SoundWaveManager() {}
 
     public static void onSound(SoundInstance sound) {
         if (sound == null) return;
-
-        // SoundSystem can call play() while resources are being reloaded.
-        // Some SoundInstance implementations are not fully resolved at that point.
-        // Never let an unavailable sound/resource crash the render thread.
         try {
-            EchoConfig config = EchoConfig.get();
-            if (config == null || !config.enabled) return;
-
+            EchoConfig c = EchoConfig.get();
+            if (c == null || !c.enabled) return;
             float volume = sound.getVolume();
-            if (!Float.isFinite(volume) || volume < config.minVolume || volume <= 0.0f) return;
-
-            Identifier soundId = sound.getId();
-            if (soundId == null) return;
-
-            String path = soundId.getPath().toLowerCase(Locale.ROOT);
-            if ((path.contains("step") || path.contains("footstep")) && !config.footsteps) return;
-
+            if (!Float.isFinite(volume) || volume < c.minVolume || volume <= 0) return;
+            Identifier id = sound.getId();
             SoundCategory category = sound.getCategory();
-            if (category == null) return;
-            if (category == SoundCategory.HOSTILE && !config.hostileMobs) return;
-            if (category == SoundCategory.BLOCKS && !config.blocks) return;
-            if ((category == SoundCategory.WEATHER || category == SoundCategory.AMBIENT)
-                    && !config.environment) return;
+            if (id == null || category == null) return;
+            String path = id.getPath().toLowerCase(Locale.ROOT);
+            if ((path.contains("step") || path.contains("footstep")) && !c.footsteps) return;
+            if (category == SoundCategory.HOSTILE && !c.hostileMobs) return;
+            if (category == SoundCategory.BLOCKS && !c.blocks) return;
+            if ((category == SoundCategory.WEATHER || category == SoundCategory.AMBIENT) && !c.environment) return;
 
-            double x = sound.getX();
-            double y = sound.getY();
-            double z = sound.getZ();
-            float pitch = sound.getPitch();
-            if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
-                    || !Float.isFinite(pitch)) return;
+            double x=sound.getX(), y=sound.getY(), z=sound.getZ();
+            float pitch=sound.getPitch();
+            if (!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z)||!Float.isFinite(pitch)) return;
 
-            float multiplier = Float.isFinite(config.volumeMultiplier)
-                    ? Math.max(0.0f, config.volumeMultiplier) : 1.0f;
-            float strength = Math.min(1.0f, volume * multiplier);
-            float minRadius = Float.isFinite(config.minRadius) ? config.minRadius : 2.0f;
-            float maxRadius = Float.isFinite(config.maxRadius) ? config.maxRadius : 24.0f;
-            float radius = minRadius + (maxRadius - minRadius) * (float) Math.pow(strength, 0.72);
-            float duration = Float.isFinite(config.waveDuration)
-                    ? Math.max(0.2f, config.waveDuration * (0.35f + 0.65f * strength)) : 1.0f;
-
+            long now=System.currentTimeMillis();
+            // Quantize nearby sound positions so a moving mob/player is still treated as one source.
+            String sourceKey=id+"@"+Math.floor(x/2.0)+","+Math.floor(y/2.0)+","+Math.floor(z/2.0);
             synchronized (Q) {
-                int maxWaves = Math.max(1, config.maxWaves);
-                while (Q.size() >= maxWaves) Q.removeFirst();
-                Q.addLast(new SoundWave(x, y, z, volume, pitch, soundId,
-                        System.currentTimeMillis(), radius, duration));
+                long cooldown=Math.max(100,Math.min(3000,c.sourceCooldownMs));
+                Long last=LAST_SOURCE_SOUND.get(sourceKey);
+                if (last!=null && now-last<cooldown) return;
+                LAST_SOURCE_SOUND.put(sourceKey,now);
+                LAST_SOURCE_SOUND.entrySet().removeIf(e->now-e.getValue()>10000);
+                while (Q.size()>=Math.max(1,c.maxWaves)) Q.removeFirst();
+                float strength=Math.min(1.0f,volume*Math.max(0,c.volumeMultiplier));
+                float radius=Math.max(2,Math.min(c.maxRadius,c.minRadius+(c.maxRadius-c.minRadius)*(float)Math.pow(strength,.72)));
+                float duration=Math.max(.25f,c.waveDuration*(.35f+.65f*strength));
+                Q.addLast(new SoundWave(x,y,z,volume,pitch,id,now,radius,duration));
             }
-        } catch (RuntimeException ignored) {
-            // Ignore sounds that are not ready/resolvable during resource reload.
-        }
+        } catch (RuntimeException ignored) {}
     }
 
     public static List<SoundWave> snapshot() {
-        long now = System.currentTimeMillis();
+        long now=System.currentTimeMillis();
         synchronized (Q) {
-            Q.removeIf(wave -> wave.expired(now));
+            Q.removeIf(w->w.expired(now));
             return new ArrayList<>(Q);
         }
     }

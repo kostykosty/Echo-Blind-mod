@@ -12,11 +12,12 @@ public final class EchoConfig {
 
     public boolean enabled = true, showSoundIds = false, obstacleHints = true, particles = true,
             footsteps = true, hostileMobs = true, blocks = true, environment = true,
-            performanceMode = false, testMode = false;
+            performanceMode = false, testMode = false, mapEnabled = false;
     public float minVolume = .04f, volumeMultiplier = 1, maxRadius = 36, minRadius = 4,
             waveDuration = 2.8f, waveSpeed = 18, opacity = .88f, glow = 1,
             blindnessOpacity = .35f;
-    public int maxWaves = 32, color = 0xFF45E8FF, updateRate = 2, gridResolution = 2;
+    public int maxWaves = 16, color = 0xFF45E8FF, updateRate = 2, gridResolution = 2,
+            mapX = 8, mapY = 8, mapSize = 128, sourceCooldownMs = 650;
 
     public static EchoConfig get() {
         if (I == null) load();
@@ -28,9 +29,10 @@ public final class EchoConfig {
             if (Files.exists(P)) I = G.fromJson(Files.readString(P), EchoConfig.class);
         } catch (Exception ignored) {}
         if (I == null) I = new EchoConfig();
-        // Backward-compatible defaults for fields absent in older config files.
-        if (I.maxWaves <= 0) I.maxWaves = 32;
-        if (I.blindnessOpacity <= 0 || I.blindnessOpacity > 1) I.blindnessOpacity = .35f;
+        if (I.maxWaves <= 0) I.maxWaves = 16;
+        if (I.blindnessOpacity < 0 || I.blindnessOpacity > 1) I.blindnessOpacity = .35f;
+        if (I.mapSize < 64 || I.mapSize > 256) I.mapSize = 128;
+        if (I.sourceCooldownMs < 100 || I.sourceCooldownMs > 3000) I.sourceCooldownMs = 650;
         save();
     }
 
