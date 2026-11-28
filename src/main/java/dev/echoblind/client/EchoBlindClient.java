@@ -26,7 +26,7 @@ public final class EchoBlindClient implements ClientModInitializer {
         HudElementRegistry.addFirst(Identifier.of(EchoBlind.MOD_ID,"blindfold"),(g,t)->{
             if(!blindfolded()) return;
             EchoConfig c=EchoConfig.get();
-            float opacity=c.testMode?MathHelper.clamp(c.blindnessOpacity,0,1):1;
+            float opacity=c.testMode?MathHelper.clamp(c.blindnessOpacity,0,1):(SoundWaveManager.snapshot().isEmpty()?1.0f:0.68f);
             g.fill(0,0,g.getScaledWindowWidth(),g.getScaledWindowHeight(),(Math.round(opacity*255)<<24));
         });
         HudElementRegistry.addLast(Identifier.of(EchoBlind.MOD_ID,"map"),(g,t)->{
