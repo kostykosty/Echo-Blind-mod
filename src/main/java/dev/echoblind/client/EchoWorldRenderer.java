@@ -7,7 +7,6 @@ import dev.echoblind.sound.SoundWaveManager;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexRendering;
 import net.minecraft.entity.EquipmentSlot;
@@ -63,45 +62,6 @@ public final class EchoWorldRenderer {
         matrices.pop();
     }
 
-    // Render projected 3D wavefront points after the blindfold overlay, so sonar is visible
-    // even when the black screen opacity is 100%.
-    public static void renderOverlay(DrawContext g) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (!active(mc) || mc.gameRenderer == null) return;
-        var camera = mc.gameRenderer.getCamera();
-        if (camera == null) return;
-        EchoConfig c = EchoConfig.get();
-        double yaw = Math.toRadians(camera.getYaw()), pitch = Math.toRadians(camera.getPitch());
-        double cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-        double camX = camera.getCameraPos().x, camY = camera.getCameraPos().y, camZ = camera.getCameraPos().z;
-        int width = g.getScaledWindowWidth(), height = g.getScaledWindowHeight();
-        double focal = height / (2.0 * Math.tan(Math.toRadians(70) / 2.0));
-        long now = System.currentTimeMillis();
-        for (SoundWave wave : SoundWaveManager.snapshot()) {
-            double front = Math.min(wave.radius(), wave.age(now) * Math.max(1, c.waveSpeed));
-            if (front <= 0) continue;
-            List<Node> nodes = field(mc.world, wave);
-            int alpha = MathHelper.clamp((int)(255 * (1 - wave.age(now) / wave.duration()) * c.opacity), 45, 255);
-            int color = (alpha << 24) | (c.color & 0xFFFFFF);
-            int drawn = 0, limit = c.performanceMode ? 420 : 850;
-            for (Node node : nodes) {
-                if (node.distance < front - .9 || node.distance > front + .15) continue;
-                double dx = node.x + .5 - camX, dy = node.y + .5 - camY, dz = node.z + .5 - camZ;
-                double right = dx * cy - dz * sy;
-                double forward = dx * (-sy * cp) + dy * (-sp) + dz * (cy * cp);
-                double up = dx * (sy * sp) + dy * cp - dz * (cy * sp);
-                if (forward <= .15) continue;
-                int sx = (int)(width / 2.0 + right * focal / forward);
-                int screenY = (int)(height / 2.0 - up * focal / forward);
-                if (sx < -4 || sx > width + 4 || screenY < -4 || screenY > height + 4) continue;
-                int point = Math.max(2, Math.min(5, (int)(focal / forward * .055)));
-                g.fill(sx-point, screenY-point, sx+point+1, screenY+point+1, color);
-                drawn++;
-                if (drawn >= limit) break;
-            }
-        }
-    }
-
     private static List<Node> field(World world, SoundWave wave) {
         return FIELD_CACHE.computeIfAbsent(wave.createdAt(),
                 id -> buildField(world, wave, Math.max(8, wave.radius())));
@@ -148,3 +108,4 @@ public final class EchoWorldRenderer {
         }
     }
 }
+

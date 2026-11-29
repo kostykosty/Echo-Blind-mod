@@ -5,7 +5,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.SoundInstance;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.Identifier;
@@ -56,22 +55,20 @@ public final class SoundWaveManager {
         if(mc.world==null)return false;
         BlockPos pos=BlockPos.ofFloored(x,y,z);
         if(containsId(c.excludedBlocks,Registries.BLOCK.getId(mc.world.getBlockState(pos).getBlock())))return true;
-        if(containsId(c.excludedBlocks,Registries.BLOCK.getId(mc.world.getBlockState(pos.down()).getBlock())))return true;
-
-        var box=new net.minecraft.util.math.Box(x-2.5,y-2.5,z-2.5,x+2.5,y+2.5,z+2.5);
-        for(Entity entity:mc.world.getOtherEntities(null,box,Entity::isAlive)) {
-            if(containsId(c.excludedEntities,Registries.ENTITY_TYPE.getId(entity.getType())))return true;
-            if(entity instanceof ItemEntity item
-                    &&containsId(c.excludedItems,Registries.ITEM.getId(item.getStack().getItem())))return true;
-        }
-        if(mc.player!=null&&mc.player.squaredDistanceTo(x,y,z)<=16) {
-            if(stackExcluded(mc.player.getMainHandStack(),c)||stackExcluded(mc.player.getOffHandStack(),c))return true;
+        // Only exclude the block at the actual sound origin. A block below the source
+        // must not silence another block or a player standing on top of it.
+        var sourcePoint = new net.minecraft.util.math.Vec3d(x, y, z);
+        var sourceBox = new net.minecraft.util.math.Box(
+                x - 0.30, y - 0.30, z - 0.30, x + 0.30, y + 0.30, z + 0.30);
+        for (Entity entity : mc.world.getOtherEntities(null, sourceBox, Entity::isAlive)) {
+            // Proximity alone is not enough: only an entity whose own position contains
+            // the sound origin can be the source of this sound.
+            if (!entity.getBoundingBox().expand(0.45).contains(sourcePoint)) continue;
+            if (containsId(c.excludedEntities, Registries.ENTITY_TYPE.getId(entity.getType()))) return true;
+            if (entity instanceof ItemEntity item
+                    && containsId(c.excludedItems, Registries.ITEM.getId(item.getStack().getItem()))) return true;
         }
         return false;
-    }
-
-    private static boolean stackExcluded(ItemStack stack,EchoConfig c) {
-        return !stack.isEmpty()&&containsId(c.excludedItems,Registries.ITEM.getId(stack.getItem()));
     }
 
     private static boolean containsId(String list,Identifier id) {
@@ -96,3 +93,4 @@ public final class SoundWaveManager {
         }
     }
 }
+
