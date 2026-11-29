@@ -55,6 +55,9 @@ public final class EchoBlindClient implements ClientModInitializer {
             g.fill(0, 0, g.getScaledWindowWidth(), g.getScaledWindowHeight(),
                     (Math.round(opacity * 255) << 24));
         });
+        HudElementRegistry.addLast(Identifier.of(EchoBlind.MOD_ID, "sonar_wave_overlay"), (g, tick) -> {
+            if (blindfolded() && EchoConfig.get().enabled) EchoWorldRenderer.renderOverlay(g);
+        });
         HudElementRegistry.addLast(Identifier.of(EchoBlind.MOD_ID, "map"), (g, tick) -> {
             if (blindfolded() && EchoConfig.get().mapEnabled) renderMap(g);
         });
