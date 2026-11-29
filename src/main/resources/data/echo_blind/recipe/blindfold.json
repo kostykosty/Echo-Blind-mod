@@ -1,1 +1,1 @@
-{"type":"minecraft:crafting_shaped","pattern":["WWW","S S"],"key":{"W":{"item":"minecraft:black_wool"},"S":{"item":"minecraft:string"}},"result":{"id":"echo_blind:blindfold","count":1}}
+{"type":"minecraft:crafting_shaped","pattern":["WWW","S S"],"key":{"W":"minecraft:black_wool","S":"minecraft:string"},"result":{"id":"echo_blind:blindfold","count":1}}
